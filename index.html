@@ -68,7 +68,13 @@
   .row.void .score{color:var(--ink-2); font-weight:600}
   .row.void .alts{opacity:.8}
   .empty{padding:28px 16px; text-align:center; color:var(--ink-2)}
-  .bar .segs{display:flex; gap:8px; flex-wrap:wrap}
+  .teams-top{margin:0 0 22px}
+  .teams-head{display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; margin:0 0 10px}
+  .teams-head h2{font-family:Cinzel,serif; font-size:22px; font-weight:700; color:var(--gold); margin:0}
+  .teams-top .list{border-color:var(--gold-dim)}
+  .row.team .score{font-size:18px; text-align:right}
+  .row.team .wk{display:block; font-size:12px; font-weight:600; color:var(--ink-3); margin-top:1px}
+  .row.team .wk.up{color:var(--good)}
   .row.team .name{font-family:Cinzel,serif; font-weight:700; color:var(--ink)}
   .row.team .alts{white-space:normal}
   .row.team .alts b{color:var(--ink-2); font-weight:600}
@@ -211,6 +217,14 @@
 
   <div class="asof" id="asof" role="status" hidden></div>
 
+  <section class="teams-top" id="teams-top" aria-labelledby="teams-title" hidden>
+    <div class="teams-head">
+      <h2 id="teams-title">Team Balances</h2>
+      <span class="note">Every raider's doubloons, added up by team</span>
+    </div>
+    <div class="list" id="team-ranks"></div>
+  </section>
+
   <div class="how">
     <div class="how-title">Supply the Raid, Reap the Booty: Cartel Guild Perks</div>
     Stash <b>raid materials</b> (the herbs and reagents our crafters brew into flasks and potions at cost,
@@ -230,16 +244,10 @@
 
   <section id="board" role="tabpanel" aria-labelledby="tab-board">
     <div class="bar">
-      <div class="segs">
-        <div class="seg" role="group" aria-label="Which score">
-          <button data-view="week" aria-pressed="true">This week</button>
-          <button data-view="last" aria-pressed="false">Last week</button>
-          <button data-view="life" aria-pressed="false">Balance</button>
-        </div>
-        <div class="seg" role="group" aria-label="People or raid teams" id="board-by" hidden>
-          <button data-by="people" aria-pressed="true">People</button>
-          <button data-by="teams" aria-pressed="false">Teams</button>
-        </div>
+      <div class="seg" role="group" aria-label="Which score">
+        <button data-view="week" aria-pressed="true">This week</button>
+        <button data-view="last" aria-pressed="false">Last week</button>
+        <button data-view="life" aria-pressed="false">Balance</button>
       </div>
       <span class="note" id="reset"></span>
     </div>
@@ -381,9 +389,9 @@ function voidRow(m){
     + `${(m.alts || []).length ? ' · ' + m.alts.map(esc).join(' · ') : ''}</div></div>`
     + `<span class="score">${score}</span></div>`;
 }
-// Raid teams (Jesse, 2026-12-06): each team's members' doubloons added up. Only members who
-// have earned any are named; the rest only count toward "N raiders".
-let by = 'people';
+// Team balances, the first thing on the page (Jesse, 2026-12-06): each raid team's members'
+// balances added up, with this week's doubloons under them. Only members who have earned any
+// are named; the rest only count toward "N raiders". Officers paid for their role aren't counted.
 function teamScore(t, key){
   const byName = Object.fromEntries(DATA.members.filter(m => !m.voided).map(m => [m.name, m]));
   const people = t.members.map(n => byName[n]).filter(Boolean)
@@ -391,11 +399,13 @@ function teamScore(t, key){
   return {people, total: Math.round(people.reduce((a, m) => a + (m[key] || 0), 0) * 100) / 100};
 }
 function drawTeams(){
-  const key = view;
+  const key = 'life';
   const rows = (DATA.teams || []).map(t => Object.assign({t}, teamScore(t, key)))
     .sort((a, b) => b.total - a.total || a.t.name.localeCompare(b.t.name));
   let rank = 0, prev = null;
-  document.getElementById('ranks').innerHTML = rows.map((r, i) => {
+  const box = document.getElementById('team-ranks');
+  document.getElementById('teams-top').hidden = !rows.length;
+  box.innerHTML = rows.map((r, i) => {
     if (r.total !== prev){ rank = i + 1; prev = r.total; }
     const earners = r.people.filter(m => m[key] > 0);
     const who = earners.map(m => `<b style="color:${DATA.class_colors[m.class] || 'var(--ink-2)'}">${esc(m.name)}</b>`
@@ -403,14 +413,16 @@ function drawTeams(){
     const paid = r.t.members.filter(n => DATA.members.some(m => m.voided && m.name === n)).length;
     const count = `${r.t.raiders} raider${r.t.raiders === 1 ? '' : 's'}`
       + (paid ? ` (${paid} paid for their role, not counted)` : '');
+    const week = teamScore(r.t, 'week').total;
     return `<div class="row team r${r.total > 0 ? rank : 0}"><span class="rank">${rank}</span>`
       + `<div class="person"><div class="name">${esc(r.t.name)}</div>`
       + `<div class="alts">${count}${who ? ' · ' + who : ' · nobody yet'}</div></div>`
-      + `<span class="score">${fmt(r.total)}${ICON}</span></div>`;
+      + `<span class="score">${fmt(r.total)}${ICON}<span class="wk${week > 0 ? ' up' : ''}">${
+          week > 0 ? '+' + fmt(week) : 'nothing'} this week</span></span></div>`;
   }).join('');
 }
+drawTeams();
 function drawBoard(){
-  if (by === 'teams') return drawTeams();
   const key = view;
   const rows = DATA.members.filter(m => !m.voided && m[key] > 0).sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name));
   const voided = DATA.members.filter(m => m.voided).sort((a, b) => a.name.localeCompare(b.name));
@@ -435,14 +447,6 @@ function drawBoard(){
       + `${(m.alts || []).length ? `<div class="alts" title="Alts: their doubloons count here">${m.alts.map(esc).join(' · ')}</div>` : ''}</div>`
       + `<span class="score">${fmt(m[key])}${ICON}</span></div>`;
   }).join('') + voidList;
-}
-if ((DATA.teams || []).length) document.getElementById('board-by').hidden = false;
-for (const b of document.querySelectorAll('.seg [data-by]')){
-  b.onclick = () => {
-    by = b.dataset.by;
-    for (const o of document.querySelectorAll('.seg [data-by]')) o.setAttribute('aria-pressed', String(o === b));
-    drawBoard();
-  };
 }
 for (const b of document.querySelectorAll('.seg [data-view]')){
   b.onclick = () => {
