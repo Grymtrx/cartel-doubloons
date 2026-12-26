@@ -650,13 +650,28 @@ document.getElementById('svc-sections').innerHTML = (DATA.services || []).filter
     };
     draw('basics');
     seeHow.hidden = false;
+    const how = document.getElementById('math'), notice = seeHow.closest('details');
+    let opened = false;               // did this button open the notice, so should it close it too?
+    const label = () => {
+      const on = notice.open && how.open;
+      seeHow.textContent = on ? 'Hide' : 'See how';
+      seeHow.setAttribute('aria-expanded', String(on));
+    };
     seeHow.onclick = e => {           // inside the title, so stop it from also toggling the notice
       e.preventDefault();
-      seeHow.closest('details').open = true;
-      const how = document.getElementById('math');
-      how.open = true;
-      how.scrollIntoView({block: 'nearest'});
+      if (notice.open && how.open){
+        how.open = false;
+        if (opened) notice.open = false;
+      } else {
+        opened = !notice.open;
+        notice.open = how.open = true;
+        how.scrollIntoView({block: 'nearest'});
+      }
+      label();
     };
+    notice.addEventListener('toggle', label);
+    how.addEventListener('toggle', label);
+    label();
   }
   if (week) document.getElementById('savings-hint').innerHTML = `saves guild members ${range} a week`;
   box.hidden = !box.innerHTML;
