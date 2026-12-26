@@ -617,7 +617,7 @@ document.getElementById('svc-sections').innerHTML = (DATA.services || []).filter
   const soFar = sv && sv.so_far > 0
     ? `<span class="sofar">Saved by members so far: <b>${fmt(sv.so_far)}g</b></span>` : '';
   box.innerHTML = week + soFar;
-  if (week) document.getElementById('savings-hint').innerHTML = `saves the guild ${range} a week`;
+  if (week) document.getElementById('savings-hint').innerHTML = `saves guild members ${range} a week`;
   box.hidden = !box.innerHTML;
 })();
 
